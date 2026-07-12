@@ -5,8 +5,9 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 from fastapi import FastAPI
 
-# Initialize FastMCP
-mcp = FastMCP("Master Sports Aggregator")
+# Initialize FastMCP - explicitly passing host="0.0.0.0" automatically 
+# configures the server security middleware to accept incoming traffic from Render proxies.
+mcp = FastMCP("Master Sports Aggregator", host="0.0.0.0")
 
 ODDS_API_KEY = os.environ.get("ODDS_API_KEY")
 API_SPORTS_KEY = os.environ.get("API_SPORTS_KEY")
@@ -146,7 +147,6 @@ async def get_team_or_player_stats(sport: str, query_name: str, mode: str = "pla
     async with httpx.AsyncClient() as client:
         try:
             if mode == "team":
-                # Get total scoreboard overview context or team endpoints
                 url = f"https://site.api.espn.com/apis/site/v2/sports/{espn_sport}/{espn_league}/teams"
                 res = await client.get(url)
                 teams_list = res.json().get("sports", [{}])[0].get("leagues", [{}])[0].get("teams", [])
@@ -164,7 +164,6 @@ async def get_team_or_player_stats(sport: str, query_name: str, mode: str = "pla
                 return f"=== Team Snapshot: {matched.get('displayName')} ===\nAbbreviation: {matched.get('abbreviation')}\nID: {matched.get('id')}\nLink: {matched.get('links', [{}])[0].get('href')}"
 
             else:
-                # Player Hit Rate / Statistics Log parsing
                 search_url = f"https://site.web.api.espn.com/apis/search/v2?query={query_name}&sport={espn_sport}&league={espn_league}"
                 search_res = await client.get(search_url)
                 results = search_res.json().get("results", [])
@@ -178,13 +177,13 @@ async def get_team_or_player_stats(sport: str, query_name: str, mode: str = "pla
                 gamelog_url = f"https://site.api.espn.com/apis/common/v3/sports/{espn_sport}/{espn_league}/athletes/{athlete_id}/gamelog"
                 gamelog_res = await client.get(gamelog_url)
                 events = gamelog_res.json().get("events", {})
-                regular_logs = events.get("2", {}).get("gamelogs", []) # 2 is standard for regular season split logs
+                regular_logs = events.get("2", {}).get("gamelogs", [])
 
                 if not regular_logs:
                     return f"No game logs available for {official_name} right now."
 
                 output = [f"=== Recent Stats Game Log for {official_name} ==="]
-                for log in regular_logs[:6]: # Return the latest 6 games concisely
+                for log in regular_logs[:6]:
                     game_lbl = log.get("game", {}).get("displayName", "Game")
                     labels = log.get("labels", [])
                     stats = log.get("stats", [])
